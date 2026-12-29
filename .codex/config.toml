@@ -1,0 +1,3 @@
+[mcp_servers.opengame-gui]
+url = "https://gui.opengame.io/mcp"
+required = false
