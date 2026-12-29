@@ -10,21 +10,28 @@
 
 ### Проверка доступа в Codex Cloud
 
-Проверь поиск и открытие изображения через MCP. Если MCP недоступен, используй HTTPS GET без ключа на `gui.opengame.io`. Пример проверки для Linux с Python 3 (запускай из временного каталога):
+Проверь поиск и открытие изображения через подключённый MCP. При отсутствии инструмента используй штатный Linux curl и HTTPS GET без ключа на `gui.opengame.io`. Python urllib со стандартными настройками получал HTTP 403 (1010) при разрешённом домене. Для JSON используй Python только локально. Проверка в памяти:
 
-```python
-import json
-from urllib.request import urlopen
-with urlopen("https://gui.opengame.io/v1/search?type=hud&limit=1", timeout=15) as response:
-    item = json.load(response)["results"][0]
+```bash
+python3 -IB - <<'PY'
+import json, subprocess
+def fetch(url):
+    if not url.startswith("https://gui.opengame.io/"):
+        raise ValueError("Unexpected host")
+    return subprocess.check_output([
+        "curl", "-q", "--fail", "--silent", "--show-error",
+        "--max-time", "20", "--max-filesize", "2000000", url])
+item = json.loads(fetch("https://gui.opengame.io/v1/search?type=hud&limit=1"))["results"][0]
 url = item["image_480"]
 if not url.startswith("https://gui.opengame.io/i/"):
     raise ValueError("Unexpected image URL")
-with urlopen(url, timeout=15) as response:
-    data = response.read(2_000_001)
+data = fetch(url)
 if not (32 < len(data) <= 2_000_000 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"):
     raise ValueError("Invalid WebP response")
 print("OpenGame REST", item["set"], len(data))
+PY
 ```
+
+Используй curl и для последующих запросов к API и изображениям. При необходимости проверь HTTP MCP через POST /mcp с JSON-RPC initialize и tools/list, Content-Type application/json и Accept application/json, text/event-stream. Доступность сервера проверяй отдельно от регистрации инструмента в Codex. Не подменяй идентификаторы клиента.
 
 Рабочие запросы — `/v1/types`, `/v1/sets?limit=20`, `/v1/search?type=inventory&limit=20`. Подбирай фильтры под задачу. Открывай image_960 или image. Если сеть доступна только при подготовке среды, используй заранее сохранённые в разрешённом временном кеше JSON и изображения. При отсутствии доступа зафиксируй причину, продолжи независимую работу с доступными материалами. Отдельно укажи статус MCP, REST и визуального просмотра. Успех сетевой проверки сам по себе не подтверждает качество UI.
